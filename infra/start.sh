@@ -191,16 +191,15 @@ fi
 
 # --- gt (Gitea): безопасные auth/repo-read вызовы ───────────────────────────
 # Хост и repo всегда явные: --host перекрывает default_host из конфига gt,
-# -R — git remote из конфига (runbook forge-cli, gt 1.2.0).
+# -R — git remote из конфига (docs/contracts/forge-platform.md).
 GITEA_HOST="https://git.flowwow.co"
 
-# gt auth status --json выходит 0 при любом исходе — решают поля, а не код
+# В gt 2.1.0 для --json обязателен список полей. Проверяем поля, а не код
 # возврата: только АКТИВНАЯ (active), ПРОВЕРЕННАЯ СЕТЕВЫМ СВЕРИТЕЛЕМ (--verify →
 # verified=true) credential БЕЗ ошибки, и host в точности наш инстанс. Иначе
 # credential чужого инстанса из массива аккаунтов выдавал бы себя за рабочий
-# (схема полей — локальная справка gt 1.2.0; живой формат ответа
-# git.flowwow.co не проверялся, поэтому парсер терпит объект и массив и на
-# любой неизвестной форме отказывает, не считая её успехом).
+# (gt 2.1.0 возвращает массив; принимаем также одиночный объект,
+# а на любой неизвестной форме отказываем).
 # Host принимается ровно как git.flowwow.co, https://git.flowwow.co или
 # https://git.flowwow.co/ — никакого suffix/substring-матча (он пропустил бы
 # evil-git.flowwow.co и подобное). gt auth token не вызывается: печатает токен.
@@ -212,7 +211,7 @@ GITEA_HOST="https://git.flowwow.co"
 # решение по полям то же самое, меняется только текст.
 gt_auth_state() {
   local out
-  out="$(gt auth status --json --verify --host "$GITEA_HOST" 2>/dev/null)" || true
+  out="$(gt auth status --json active,credential_available,verified,error,host --verify --host "$GITEA_HOST" 2>/dev/null)" || true
   [[ -n "$out" ]] || return 1
   if printf '%s' "$out" | jq -e '[if type == "array" then .[] else . end]
     | any(.[];
@@ -254,7 +253,7 @@ check_slug() {
   if [[ "$FORGE_PROVIDER" == "gitea" ]]; then
     # Имя репо берём из origin (repo identity — forge_detect), доступность
     # подтверждаем безопасным чтением repo view. Probe на запись не нужен:
-    # уровень permission gt CLI не отдаёт (runbook forge-cli, gt 1.2.0).
+    # уровень permission gt CLI не отдаёт (docs/contracts/forge-platform.md).
     local origin_name="${FORGE_REPO##*/}"
     if ! gt repo view --json name -R "$FORGE_REPO" --host "$GITEA_HOST" >/dev/null 2>&1; then
       echo "⚠️  Не удалось прочитать репо через gt repo view — проверка repo name = slug пропущена."

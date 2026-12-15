@@ -460,7 +460,7 @@ def main() -> None:
             "Команда заблокирована: `gt auth token` печатает значение токена Gitea\n"
             "в output, а транскрипт сессии — тоже лог, секрет из него не убрать.\n"
             "Безопасная проверка авторизации — поля статуса, не печать секрета:\n"
-            "  gt auth status --json --verify --host https://git.flowwow.co\n"
+            "  gt auth status --json active,credential_available,verified,error,host --verify --host https://git.flowwow.co\n"
             "(нужны точный host, active=true, credential_available=true,\n"
             "verified=true и пустой error; exit 0 недостаточен —\n"
             "docs/contracts/forge-platform.md)."

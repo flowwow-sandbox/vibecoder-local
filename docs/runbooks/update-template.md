@@ -2,7 +2,7 @@
 
 **Триггер от оунера** (фраза, активирующая этот runbook): «обнови шаблон проекта»
 
-**Предусловие:** онбординг пройден (auth своей forge пройден — `gh auth status --active --hostname github.com` на GitHub, `gt auth status --json --verify --host https://git.flowwow.co` на Gitea; критерии полей — `docs/contracts/forge-platform.md`), working tree чистый — незакоммиченные правки сначала закоммить в их feature-ветку (или явно отложить с оунером).
+**Предусловие:** онбординг пройден (auth своей forge пройден — `gh auth status --active --hostname github.com` на GitHub, `gt auth status --json active,credential_available,verified,error,host --verify --host https://git.flowwow.co` на Gitea; критерии полей — `docs/contracts/forge-platform.md`), working tree чистый — незакоммиченные правки сначала закоммить в их feature-ветку (или явно отложить с оунером).
 
 **Постусловие:** изменения template'а с момента последней синхронизации перенесены в проект через PR по стандартному dev-workflow; в корне лежит обновлённый `.template-version`; приложение локально поднимается.
 

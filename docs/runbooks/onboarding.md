@@ -24,9 +24,11 @@
    ```
    Таргет проверит и доустановит то, чего не хватает: общие утилиты (`gitleaks`, `jq`, `gettext`) и forge-CLI по origin репозитория — `gh` для GitHub, `gt` для Gitea (`gt` Homebrew не ставит — ручная установка по официальной инструкции <https://gitea.com/gitea/cli/releases>). На macOS — автоматически через Homebrew (если Homebrew нет, скрипт даст ссылку на установку). На другой ОС `make setup` подскажет, что поставить вручную.
 
+   Для Gitea шаблон проверен с **`gt 2.1.0`**. Проверь версию командой `gt --version`. Если она старее, рекомендуем [обновить `gt` до 2.1.0](https://gitea.com/gitea/cli/releases/tag/v2.1.0).
+
    Установка через Homebrew или системный пакетный менеджер может потребовать записи вне проекта. Запроси отдельное разрешение на конкретную установку; оунер также может выполнить её сам в обычном терминале. После установки повтори проверку зависимостей.
 
-   > Авторизацию в своей forge оунер обычно уже прошёл раньше. Если `start.sh` ниже сообщит о сбое, сначала проверь сеть и запроси доступ на исходный запуск `./infra/start.sh` целиком в Codex; после разрешения повтори ту же команду с теми же аргументами. Отдельная диагностика (`gh api user --silent --hostname github.com` на GitHub, `gt auth status --json --verify --host https://git.flowwow.co` на Gitea) разрешение на запуск скрипта не даёт.
+   > Авторизацию в своей forge оунер обычно уже прошёл раньше. Если `start.sh` ниже сообщит о сбое, сначала проверь сеть и запроси доступ на исходный запуск `./infra/start.sh` целиком в Codex; после разрешения повтори ту же команду с теми же аргументами. Отдельная диагностика (`gh api user --silent --hostname github.com` на GitHub, `gt auth status --json active,credential_available,verified,error,host --verify --host https://git.flowwow.co` на Gitea) разрешение на запуск скрипта не даёт.
    >
    > **GitHub-репо:** если токена нет или проверка сообщает о проблеме авторизации — попроси оунера выполнить `gh auth login --hostname github.com` (браузерный код, за него это сделать нельзя).
    > **Gitea-репо (git.flowwow.co):** `gh`-вызовы на этом пути не выполняются и GitHub-токен не нужен — попроси оунера выполнить `gt auth login --host https://git.flowwow.co` (см. [`forge-platform.md`](../contracts/forge-platform.md)). Для HTTPS-origin, если обычный `git push` после этого просит Username (авторизация gt сама Git-credentials не настраивает), — `gt auth setup-git --local --host https://git.flowwow.co` из клона; уже работающий helper не заменять (тот же контракт).
@@ -59,7 +61,7 @@
 
 - **`start.sh` падает с auth-ошибкой** — сначала определи forge по origin: `github.com` → `gh`, `git.flowwow.co` → `gt`.
    - **GitHub:** различи отсутствие токена и сбой проверки `gh api user`. При проблеме сети проверь подключение и запроси сетевой доступ для исходного запуска `./infra/start.sh` целиком в Codex, затем повтори ту же команду с теми же аргументами. Отдельная диагностика `gh api user --silent --hostname github.com` не разрешает запуск скрипта. Если токена нет или диагностика указывает на проблему авторизации — оунер сам выполняет `gh auth login --hostname github.com` в терминале и сообщает «готово».
-   - **Gitea:** проверка — `gt auth status --json --verify --host https://git.flowwow.co` (решают поля `active`/`credential_available`/`verified`, не exit-код). Если авторизации нет — оунер сам выполняет `gt auth login --host https://git.flowwow.co` (см. [`forge-platform.md`](../contracts/forge-platform.md)).
+   - **Gitea:** проверка — `gt auth status --json active,credential_available,verified,error,host --verify --host https://git.flowwow.co` (решают поля `active`/`credential_available`/`verified`, не exit-код). Если авторизации нет — оунер сам выполняет `gt auth login --host https://git.flowwow.co` (см. [`forge-platform.md`](../contracts/forge-platform.md)).
 
 - **Агент не вызывает `brainstorming` / `requesting-code-review` / `systematic-debugging` (скилы `superpowers` недоступны)** — плагин методологии не установлен. Сам поставить не могу (это slash-команда тула), relay оунеру под его тул:
 - **Claude Code:** выбери «Code» → «Customize» → «Personal plugins» → «Add plugin» → «Browse plugins», найди superpowers и нажми Установить.

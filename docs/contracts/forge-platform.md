@@ -75,17 +75,19 @@ Auth (на обеих платформах) доказывает личност�
 
 ## Gitea (git.flowwow.co): gt
 
-Интерфейс проверен локально по `gt 1.2.0` (справка `gt help`, локальная схема
-полей). Живое поведение API `git.flowwow.co` проверено точечно (push-credentials,
-merge-flow); прочие флаги и поля ниже ограничены тем, что подтверждено
-локальной справкой.
+Команды сверены со справкой `gt 2.1.0`. На `git.flowwow.co` проверены
+авторизация и чтение репозитория. В этой версии после `--json` нужно явно
+перечислить поля через запятую. Без списка команда завершается с ошибкой
+разбора аргументов ещё до проверки учётной записи.
+
+- Версия: `gt --version`. Если установлена версия ниже 2.1.0, рекомендуем обновиться до [2.1.0](https://gitea.com/gitea/cli/releases/tag/v2.1.0).
 
 - Установка — только по официальной инструкции
   <https://gitea.com/gitea/cli/releases> (название источника сообщает сам
   `gt --version`). Проверенных brew/apt-пакетов нет — автоматическая установка
   не выполняется, только ручной шаг пилота.
-- Auth: `gt auth status --json --verify --host https://git.flowwow.co` —
-  выходит 0 при любом исходе, exit 0 недостаточен; принимаются только поля:
+- Auth: `gt auth status --json active,credential_available,verified,error,host --verify --host https://git.flowwow.co` —
+  нулевой код выхода не подтверждает авторизацию. В ответе должна быть хотя бы одна учётная запись со следующими полями:
   `active=true`, `credential_available=true`, `verified=true`, пустой или
   отсутствующий `error`, и `host` в точности `git.flowwow.co` /
   `https://git.flowwow.co` (допустим terminal slash). Аккаунт чужого инстанса
@@ -117,7 +119,7 @@ merge-flow); прочие флаги и поля ниже ограничены �
   gt pr list -s open -R OWNER/REPO --host https://git.flowwow.co
   ```
 
-  `gt pr checks` (проверено по локальной справке `gt 1.2.0`) адресуется так же
+  `gt pr checks` адресуется так же
   явно — `-R OWNER/REPO --host https://git.flowwow.co`; обычный прогон — без
   `--required`: флаг сужает набор до проверок branch protection;
   без required-проверок gt завершится с ошибкой. Добавляй его, только если
