@@ -8,6 +8,7 @@ Bypass: CLAUDE_ALLOW_SECRETS=1.
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ from safety_common import (  # noqa: E402
 
 SECRET_PATH_REGEX = re.compile(
     r"(?:^|/|\\)("
-    r"\.env(?:\.[a-z0-9]+)?"          # .env, .env.local, .env.production
+    r"\.env(?:\.[^/\\]*)?|[^/\\]+\.env"
     r"|\.envrc"
     r"|[^/\\]*\.key"                    # *.key (file tail)
     r"|[^/\\]*\.pem"                    # *.pem
@@ -36,13 +37,6 @@ SECRET_PATH_REGEX = re.compile(
     re.IGNORECASE,
 )
 
-# Local modification (vibecoder pilot): explicit allowlist for
-# placeholder env files. SECRET_PATH_REGEX otherwise matches `.env.example`
-# (and `.env.sample`, `.env.template`) because the suffix subgroup
-# `\.[a-z0-9]+` is non-discriminating. These files are part of the repo
-# template — pilot must be able to read/copy them. Extending allowlist
-# here keeps the upstream regex byte-identical (easier to reconcile on
-# next AnastasiyaW pull).
 SAFE_PLACEHOLDER_BASENAMES = {
     ".env.example",
     ".env.sample",
@@ -50,7 +44,7 @@ SAFE_PLACEHOLDER_BASENAMES = {
 }
 
 SECRET_DIR_REGEX = re.compile(
-    r"(?:^|/|\\)(\.secrets?|\.aws|\.ssh)(?:$|/|\\)",
+    r"(?:^|/|\\)(\.secrets?|secrets|\.aws|\.ssh)(?:$|/|\\)",
     re.IGNORECASE,
 )
 
@@ -378,24 +372,38 @@ def bash_prints_credential(cmd: str) -> bool:
     return False
 
 
-def path_is_secret(path: str) -> str | None:
+def path_is_secret(path: str, cwd: Path) -> str | None:
     if not path:
         return None
-    # Local modification (vibecoder pilot): exempt explicit placeholder
-    # filenames so pilot can read .env.example etc. without bypass env-var.
-    basename = path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-    if basename in SAFE_PLACEHOLDER_BASENAMES:
-        return None
-    m = SECRET_PATH_REGEX.search(path)
-    if m:
-        return m.group(1)
-    m = SECRET_DIR_REGEX.search(path)
-    if m:
-        return m.group(1) + "/"
+    # Check both names. A symlink can hide a secret or disguise a placeholder.
+    source = Path(path.replace("\\", "/"))
+    try:
+        root = Path(os.environ.get("CLAUDE_PROJECT_DIR", ".")).absolute()
+        canonical_root = root.resolve()
+        if path.startswith("~/"):
+            source = source.expanduser()
+        source = cwd / source
+        resolved = source.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return "unresolved path"
+    for candidate in (source, resolved):
+        for base in (root, canonical_root):
+            if candidate.is_relative_to(base):
+                candidate = candidate.relative_to(base)
+                break
+        if os.path.normpath(candidate) in SAFE_PLACEHOLDER_BASENAMES:
+            continue
+        name = str(candidate)
+        directory = SECRET_DIR_REGEX.search(name)
+        if directory:
+            return directory.group(1) + "/"
+        match = SECRET_PATH_REGEX.search(name)
+        if match:
+            return match.group(1)
     return None
 
 
-def bash_touches_secret(cmd: str) -> str | None:
+def bash_touches_secret(cmd: str, cwd: Path) -> str | None:
     """Detect reads/prints of secret-like paths inside a Bash command."""
     if not cmd:
         return None
@@ -407,7 +415,7 @@ def bash_touches_secret(cmd: str) -> str | None:
         tok = tok.strip("\"'")
         if not tok or tok.startswith("-"):
             continue
-        hit = path_is_secret(tok)
+        hit = path_is_secret(tok, cwd)
         if hit:
             # Only block if the command seems to read/print, not edit via protected editor
             if BASH_READ_VERBS.search(verb_text) or "echo" in cmd.lower() or "printenv" in cmd.lower():
@@ -423,30 +431,31 @@ def main() -> None:
     tool_name = event.get("tool_name", "")
     tool_input = event.get("tool_input", {})
 
+    cwd = Path(event.get("cwd") or ".").absolute()
     hit: str | None = None
     credential_hit = False
     target = ""
 
     if tool_name in {"Read", "Edit", "Write", "NotebookEdit"}:
         target = file_path(tool_input)
-        hit = path_is_secret(target)
+        hit = path_is_secret(target, cwd)
     elif tool_name == "apply_patch":
         for path in apply_patch_targets(tool_input):
-            h = path_is_secret(path)
+            h = path_is_secret(path, cwd)
             if h:
                 hit = h
                 target = path
                 break
     elif tool_name == "Bash":
         target = bash_command(tool_input)
-        hit = bash_touches_secret(target)
+        hit = bash_touches_secret(target, cwd)
         if not hit:
             credential_hit = bash_prints_credential(target)
     elif tool_name == "Grep":
         # Grep takes a path; both path and pattern can touch secrets
         gpath = str(tool_input.get("path", ""))
         target = gpath
-        hit = path_is_secret(gpath)
+        hit = path_is_secret(gpath, cwd)
 
     if not hit and not credential_hit:
         allow()
